@@ -385,4 +385,6 @@ function main(args)
     return passed == length(RESULTS) ? 0 : 1
 end
 
-exit(main(ARGS))
+if abspath(PROGRAM_FILE) == @__FILE__
+    exit(main(ARGS))
+end
