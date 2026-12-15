@@ -96,7 +96,7 @@ end
 
 log_time(meta, case) = log(meta.time) + log(case.cs0) - log(case.rbhl)
 
-function load_force(case, target)
+function load_snapshot(case, target; snapshot=nothing)
     # Empty output directories are normal for cases that have not started yet.
     subdir = get(case.summary, "output_subdir", "export")
     candidates = unique([subdir, "export", "output"])
@@ -114,9 +114,15 @@ function load_force(case, target)
     metas = read_snapshots(joinpath(output, "dbl.out"))
     valid = filter(m -> m.time > 0, metas)
     isempty(valid) && return nothing
-    times = log_time.(valid, Ref(case))
-    maximum(times) + TIME_ATOL >= target || return nothing
-    meta = valid[argmin(abs.(times .- target))]
+    if snapshot === nothing
+        times = log_time.(valid, Ref(case))
+        maximum(times) + TIME_ATOL >= target || return nothing
+        meta = valid[argmin(abs.(times .- target))]
+    else
+        idx = findfirst(m -> m.index == snapshot, valid)
+        idx === nothing && error("No positive-time snapshot $snapshot in $output")
+        meta = valid[idx]
+    end
     meta.mode == "single_file" || error("Only single_file double output is supported")
     meta.endian in ("little", "big") || error("Unsupported endian flag: $(meta.endian)")
     "rho" in meta.vars || error("rho missing from snapshot metadata")
@@ -136,6 +142,13 @@ function load_force(case, target)
         error("Missing or incorrectly sized snapshot: $data (expected $expected_bytes bytes)")
     rho = OneCase.read_snapshot_var(data, meta, "rho", length(x), length(y), length(z))
     all(v -> isfinite(v) && v >= 0, rho) || error("Nonfinite or negative density in $data")
+    return (; rho, x, y, z, dx, dy, dz, meta, data)
+end
+
+function load_force(case, target)
+    loaded = load_snapshot(case, target)
+    loaded === nothing && return nothing
+    (; rho, x, y, z, dx, dy, dz, meta) = loaded
     fx, _, _ = OneCase.compute_force_3d(rho, x, y, z, dx, dy, dz;
         mp=case.mp, rho0=case.rho0, xp=case.origin[1], yp=case.origin[2],
         zp=case.origin[3], rcut=case.rbhl)

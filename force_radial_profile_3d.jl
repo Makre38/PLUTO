@@ -87,6 +87,17 @@ The last shell includes all remaining cells in the finite domain. Coordinates
 are relative to the perturber; delta_rho = rho-rho0, and forces act on it.
 """
 function radial_profile(rho, centers, widths, cuts; mp, rho0, rsoft, origin=(0.0, 0.0, 0.0))
+    shell, _ = integrate_shells(rho, centers, widths, cuts; mp, rho0, rsoft, origin)
+    cumulative = copy(shell)
+    for i in (length(cuts)-1):-1:1
+        cumulative[i,:] .+= cumulative[i+1,:]
+    end
+    return (cuts=cuts, cumulative=cumulative, shell=shell)
+end
+
+# The final row contains the part of the box beyond the last finite edge.
+# Standard DF uses [lo,hi); legacy radial tables use (lo,hi].
+function integrate_shells(rho, centers, widths, cuts; mp, rho0, rsoft, origin, standard=false)
     validate_cuts(cuts)
     positive("mp", mp)
     positive("rho0", rho0)
@@ -100,18 +111,20 @@ function radial_profile(rho, centers, widths, cuts; mp, rho0, rsoft, origin=(0.0
     end
     # Columns: Fx_point, Fy_point, Fz_point, Fx_soft, Fy_soft, Fz_soft.
     shell = zeros(length(cuts), 6)
+    counts = zeros(Int, length(cuts))
     x, y, z = centers
     dx, dy, dz = widths
     for k in eachindex(z), j in eachindex(y), i in eachindex(x)
         isfinite(rho[i,j,k]) || error("Nonfinite density at cell ($i, $j, $k)")
         rx, ry, rz = x[i]-origin[1], y[j]-origin[2], z[k]-origin[3]
-        r = hypot(rx, ry, rz)
+        # Match compute_force_3d even when hypot rounds differently on an edge.
+        r = standard ? sqrt(rx*rx + ry*ry + rz*rz) : hypot(rx, ry, rz)
         # At the exact center the point kernel is undefined; exclude it, as
         # in existing analysis. Its softened vector contribution is zero.
         r == 0 && continue
-        # searchsortedfirst implements strict r > r_cut, including exact edges.
-        bin = searchsortedfirst(cuts, r) - 1
+        bin = standard ? searchsortedlast(cuts, r) : searchsortedfirst(cuts, r) - 1
         bin == 0 && continue
+        counts[bin] += 1
         mass_factor = mp * (rho[i,j,k]-rho0) * dx[i] * dy[j] * dz[k]
         point = mass_factor / r^3
         soft = mass_factor / hypot(r, rsoft)^3
@@ -120,11 +133,7 @@ function radial_profile(rho, centers, widths, cuts; mp, rho0, rsoft, origin=(0.0
             shell[bin, axis+3] += soft * coord
         end
     end
-    cumulative = copy(shell)
-    for i in (length(cuts)-1):-1:1
-        cumulative[i,:] .+= cumulative[i+1,:]
-    end
-    return (cuts=cuts, cumulative=cumulative, shell=shell)
+    return shell, counts
 end
 
 function parse_cli(args)
