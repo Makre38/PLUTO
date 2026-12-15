@@ -63,3 +63,38 @@ from grid centers and widths. Beyond q_full = r_full/r_BHL the measured
 contribution samples only part of a sphere. There is no volume correction.
 Inspect ncell and dr_over_dx before interpreting narrow bins. An empty bin
 has zero sum but carries no density measurement.
+
+## Comparison plots
+
+```bash
+julia plot_df_radial_profile_3d.jl A.dat B.dat --output-prefix comparison
+```
+
+Use an environment with the existing Plots.jl package. The command prints
+the input paths in legend order with selected times and snapshot indices.
+It warns about unequal Mach and actual log times. It rejects mismatched
+dimensionless bin edges, formats and kernel or interval conventions.
+Check the headers for other physical or resolution differences.
+
+* `comparison_dfdlnr.png` shows signed normalized force per natural log
+  radius at geometric centers. Empty bins break the line.
+* `comparison_cumulative.png` starts at zero and plots the cumulative
+  value at each outer edge. Empty bins leave the sum unchanged.
+
+Both use a logarithmic radius axis and a linear force axis. Dashed
+segments include shells extending beyond the nearest box face. The
+legend lists input index, A_soft, actual r_BHL/dx and actual log Lambda.
+The command renders both PNGs before publishing them separately without
+overwrite. If the second destination appears during publication the first
+completed file remains. Temporary files are cleaned up.
+
+## Synthetic verification
+
+Use new paths. The numerical tests run without Plots. The optional render
+test saves two example tables and two PNGs in a new directory.
+
+```bash
+julia --startup-file=no scripts/verify_df_radial_profile.jl --report results.md
+julia --startup-file=no scripts/verify_df_radial_plots.jl
+julia --startup-file=no scripts/verify_df_radial_plots.jl --render example
+```

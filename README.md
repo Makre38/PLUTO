@@ -443,3 +443,17 @@ before the June 29, 2026 sign correction also used the older convention.
 - `runs_3d/` is likewise treated as generated output.
 - Slurm job names are derived from case names.
 - Slurm resource settings are controlled by environment variables such as `SLURM_PARTITION` and `SLURM_TIME_LIMIT`.
+
+### Signed 3D radial DF
+
+Use common dimensionless logarithmic bins to compare signed shell forces
+and cumulative drag across runs. The default inner edge is one BHL radius.
+
+```bash
+julia df_radial_profile_3d.jl RUN_A 2.0 --r-max 100 --bins 32 --output A.dat
+julia df_radial_profile_3d.jl RUN_B 2.0 --r-max 100 --bins 32 --output B.dat
+julia plot_df_radial_profile_3d.jl A.dat B.dat --output-prefix comparison
+```
+
+See [radial DF](docs/df_radial_profile.md) for table columns, finite-box
+limits, time selection, the exterior contribution and plotting with Plots.jl.

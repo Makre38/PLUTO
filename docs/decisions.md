@@ -1,6 +1,14 @@
 # Decisions
 
-Last updated: 2026-11-05 (sink removal and configuration compatibility)
+Last updated: 2026-12-15 (radial DF)
+
+## Radial DF boundaries
+
+Use [inner,outer) shells for the standard point-force comparison so
+centers at the BHL radius count exactly once. Keep (inner,outer] for
+legacy radial tables. Report the exterior tail separately because it
+has no finite log width. Preserve signed partial shells without geometric
+correction and flag their extent in tables and plots.
 
 ## Physical Setup
 

@@ -506,3 +506,12 @@ The immediate goal was infrastructure cleanup before further physics debugging.
 - Verification: compared claims with `git log c3a3c27..HEAD`, relevant diffs, current collector code, specifications, workflow notes and the saved DF verification report. Reviewed the full new-file diff with `git diff --no-index -- /dev/null docs/report-2026-11-20.md` (exit 1 denotes the expected new-file difference). Julia standard-library inline checks confirmed all 8 report links resolve, all 3 referenced commits exist, code fences balance and no trailing whitespace is present. `git diff --check` passed. The 18 scenarios and 69/51 assertions in the report are historical results from 2026-11-16, not newly executed tests.
 - Not verified: no numerical test rerun, PLUTO build/evolution, production analysis, rendering, remote command, MPI/Slurm run or physical-convergence check. This session adds documentation only; no runtime dependency or workflow change.
 - Next: share `docs/report-2026-11-20.md` with ChatGPT; resume production resolution/softening comparisons or velocity-profile design. Commit this report and log locally; no push or merge is included.
+
+## 2026-12-15 — Signed radial DF
+
+- Shared the radial cell loop and snapshot selection while preserving the
+  legacy CLI and standard DF. Added logarithmic tables with separate tails
+  and comparison plots for multiple runs.
+- [Usage and conventions](df_radial_profile.md) and
+  [verification](test_reports/df_radial_profile.md) cover synthetic force
+  checks, existing regressions and rendering. No production cases were run.

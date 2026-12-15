@@ -1,6 +1,12 @@
 # Next Actions
 
-Last updated: 2026-11-16 (DF resolution table)
+Last updated: 2026-12-15 (radial comparison)
+
+For the Mach 1.3 runs near 10 cells per BHL radius, compare
+[signed radial DF](df_radial_profile.md) at matched actual log times.
+Check the cumulative endpoint plus the tail against the resolution
+table, then compare several bin counts, grid spacings and full-shell
+limits before attributing differences to the near field or distant wake.
 
 Resolution/softening comparisons can now be collected with
 `julia collect_df_resolution_3d.jl RUNS_DIR LOG_LAMBDA`. Send each resolution's

@@ -1,6 +1,11 @@
 # Current Status
 
-Last updated: 2026-11-16 (DF resolution table)
+Last updated: 2026-12-15 (signed radial DF)
+
+[Radial profiles](df_radial_profile.md) now support common logarithmic
+bins, signed point-force contributions per log radius, cumulative drag
+and overlays. The [synthetic checks](test_reports/df_radial_profile.md)
+do not determine the cause of the reported nonmonotonic DF at Mach 1.3.
 
 The new `collect_df_resolution_3d.jl` writes normalized DF versus actual
 `R_BHL/dx`, with an A_soft column per discovered value. It reads immediate
