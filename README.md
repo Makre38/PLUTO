@@ -369,6 +369,35 @@ writes an HTML player and PNG frames by default. Use `--stride N` and
 `rcut` radius overlays are hidden by default; add `--show-overlays` to draw
 them.
 
+#### Compare density slices with a common color scale
+
+Use `--clims MIN,MAX` (or `--clims=MIN,MAX`) to fix both slice colorbars
+and all selected animation frames. Limits apply to the plotted quantity
+**after** transformation. For density this is
+`sign(delta) * log10(1 + abs(delta))`, where `delta = (rho - rho0) / rho0`.
+Use two finite numbers with MIN < MAX. Asymmetric ranges are allowed.
+Values beyond the limits saturate at the endpoint colors.
+
+For Mach 1.3, set `R1`, `R2` and `R4` to the run directories for
+`A_SOFT` = 1, 2 and 4. Here 2.0 is the target log Lambda for stills.
+The example range is illustrative. Choose fresh output names to keep
+previous figures.
+
+```bash
+julia plot_3d_diagnostics.jl "$R1" 2.0 --clims -0.5,0.5 --output density_A1.png
+julia plot_3d_diagnostics.jl "$R2" 2.0 --clims -0.5,0.5 --output density_A2.png
+julia plot_3d_diagnostics.jl "$R4" 2.0 --clims -0.5,0.5 --output density_A4.png
+julia plot_3d_diagnostics.jl "$R1" --animate --clims=-0.5,0.5 --output density_A1.html
+julia plot_3d_diagnostics.jl "$R2" --animate --clims=-0.5,0.5 --output density_A2.gif
+```
+
+Each invocation prints the range once, e.g. `Color limits (manual): -0.5, 0.5`.
+Omit `--clims` to print and use the automatic range for both slices of
+the chosen snapshot or across both slices of all selected frames. For a
+shared symmetric density range, take the largest absolute automatic limit
+across runs and use its negative and positive values for every run.
+The option also works with other supported quantities in their plotted units.
+
 ### Plot an axial density-perturbation profile
 
 ```bash

@@ -20,6 +20,7 @@ struct CliOptions
     stride::Int
     max_frames::Int
     show_overlays::Bool
+    clims::Union{Nothing, Tuple{Float64, Float64}}
 end
 
 const VALID_QUANTITIES = Set(["density", "speed", "mach", "dfx", "dfy", "dfdf"])
@@ -302,8 +303,27 @@ function load_snapshot_values(data_path::AbstractString, meta::SnapshotMeta, qua
     return slice_values(values; iy0 = iy0, iz0 = iz0)
 end
 
+function parse_clims(value::AbstractString)
+    fields = split(value, ','; keepempty=true)
+    length(fields) == 2 || error("--clims expects MIN,MAX")
+    lo, hi = map(field -> tryparse(Float64, strip(field)), fields)
+    lo !== nothing && hi !== nothing && isfinite(lo) && isfinite(hi) && lo < hi ||
+        error("--clims requires finite numbers with MIN < MAX")
+    return (lo, hi)
+end
+
+function diagnostic_clims(opts::CliOptions, slices)
+    limits = opts.clims
+    if limits === nothing
+        limits = finite_clims(slices; symmetric = quantity_symmetric_clims(opts.quantity))
+    end
+    mode = opts.clims === nothing ? "auto" : "manual"
+    println("Color limits ($mode): $(limits[1]), $(limits[2])")
+    return limits
+end
+
 function parse_cli_args(args::Vector{String})
-    isempty(args) && error("Usage: julia plot_3d_diagnostics.jl RUN_DIR [TARGET_LOG_LAMBDA] [--quantity density|speed|mach|dfx|dfy|dfdf] [--output PATH] [--animate] [--stride N] [--max-frames N] [--show-overlays]")
+    isempty(args) && error("Usage: julia plot_3d_diagnostics.jl RUN_DIR [TARGET_LOG_LAMBDA] [--quantity density|speed|mach|dfx|dfy|dfdf] [--clims MIN,MAX] [--output PATH] [--animate] [--stride N] [--max-frames N] [--show-overlays]")
 
     run_dir = nothing
     target_log_lambda = nothing
@@ -313,6 +333,7 @@ function parse_cli_args(args::Vector{String})
     stride = 1
     max_frames = 0
     show_overlays = false
+    clims = nothing
 
     i = 1
     while i <= length(args)
@@ -323,6 +344,16 @@ function parse_cli_args(args::Vector{String})
             i += 2
         elseif startswith(arg, "--quantity=")
             quantity = split(arg, "=", limit = 2)[2]
+            i += 1
+        elseif arg == "--clims" || startswith(arg, "--clims=")
+            clims === nothing || error("Duplicate --clims")
+            if arg == "--clims"
+                i < length(args) || error("Missing MIN,MAX after --clims")
+                i += 1
+                clims = parse_clims(args[i])
+            else
+                clims = parse_clims(split(arg, '='; limit=2)[2])
+            end
             i += 1
         elseif arg == "--output"
             i == length(args) && error("Missing value after --output")
@@ -372,7 +403,7 @@ function parse_cli_args(args::Vector{String})
         error("--animate currently supports --quantity density, speed, or mach only")
     end
 
-    return CliOptions(run_dir, target_log_lambda, output_path, quantity, animate, stride, max_frames, show_overlays)
+    return CliOptions(run_dir, target_log_lambda, output_path, quantity, animate, stride, max_frames, show_overlays, clims)
 end
 
 function default_output_path(run_dir::AbstractString, quantity::AbstractString, target_log_lambda, animate::Bool)
@@ -416,8 +447,8 @@ function write_html_animation(output_path::AbstractString, frame_paths::Vector{S
     end
 end
 
-function main()
-    opts = parse_cli_args(ARGS)
+function main(args=ARGS)
+    opts = parse_cli_args(args)
     run_dir = abspath(opts.run_dir)
     summary_path = joinpath(run_dir, "run_summary.txt")
     isfile(summary_path) || error("Missing $(summary_path)")
@@ -461,7 +492,7 @@ function main()
             xy, xz = load_snapshot_values(data_path, meta, opts.quantity, nx, ny, nz, x, y, z, dx, dy, dz; mp = mp, rho0 = rho0, gamma = gamma, xp = xp, yp = yp, zp = zp, rcut = rcut, iy0 = iy0, iz0 = iz0)
             push!(frame_values, (meta, xy, xz))
         end
-        clims = finite_clims(vcat([item[2] for item in frame_values], [item[3] for item in frame_values]); symmetric = quantity_symmetric_clims(opts.quantity))
+        clims = diagnostic_clims(opts, [frame[i] for frame in frame_values for i in 2:3])
         if lowercase(splitext(output_path)[2]) == ".gif"
             anim = @animate for (meta, xy, xz) in frame_values
                 log_lambda = meta.time > 0.0 ? log(meta.time * cs0 / rbhl) : -Inf
@@ -486,7 +517,7 @@ function main()
         data_path = joinpath(output_dir, @sprintf("data.%04d.dbl", meta.index))
         isfile(data_path) || error("Missing $(data_path)")
         xy, xz = load_snapshot_values(data_path, meta, opts.quantity, nx, ny, nz, x, y, z, dx, dy, dz; mp = mp, rho0 = rho0, gamma = gamma, xp = xp, yp = yp, zp = zp, rcut = rcut, iy0 = iy0, iz0 = iz0)
-        clims = finite_clims([xy, xz]; symmetric = quantity_symmetric_clims(opts.quantity))
+        clims = diagnostic_clims(opts, [xy, xz])
         log_lambda = log(meta.time * cs0 / rbhl)
         plt = plot_slices(x, y, z, xy, xz; quantity = opts.quantity, meta = meta, log_lambda = log_lambda, xp = xp, yp = yp, zp = zp, rsoft = rsoft, rcut = rcut, clims = clims, show_overlays = opts.show_overlays)
         savefig(plt, output_path)
@@ -495,4 +526,6 @@ function main()
     println("Wrote $(output_path)")
 end
 
-main()
+if abspath(PROGRAM_FILE) == @__FILE__
+    main()
+end
